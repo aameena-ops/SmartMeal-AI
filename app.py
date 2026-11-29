@@ -1,65 +1,87 @@
 import streamlit as st
 import pandas as pd
 import joblib
+import os
 
-# Load model
-model = joblib.load("model/food_waste_model.pkl")
-columns = joblib.load("model/model_columns.pkl")
-
-st.set_page_config(page_title="SmartMeal AI", page_icon="🍽️")
+st.set_page_config(
+    page_title="SmartMeal AI",
+    page_icon="🍽️",
+    layout="centered"
+)
 
 st.title("🍽️ SmartMeal AI")
-st.subheader("Food Waste Prediction System")
+st.subheader("Restaurant Food Waste Prediction")
 
-st.write("Enter the event details below.")
-
-# User Inputs
-guests = st.number_input("Number of Guests", min_value=1, value=100)
-
-prepared = st.number_input("Food Prepared (kg)", min_value=0.0, value=50.0)
-
-consumed = st.number_input("Food Consumed (kg)", min_value=0.0, value=45.0)
-
-staff = st.number_input("Number of Staff", min_value=1, value=10)
-
-event = st.selectbox(
-    "Event Type",
-    ["Birthday", "Corporate", "Wedding"]
+st.write(
+    "Predict leftover food quantities to help restaurants "
+    "reduce food waste."
 )
 
-weather = st.selectbox(
-    "Weather",
-    ["Sunny", "Rainy", "Cloudy"]
-)
+model_path = "model/food_waste_model.pkl"
 
-if st.button("Predict Food Waste"):
+if not os.path.exists(model_path):
+    st.error("Model file not found. Please upload the trained model.")
+    st.stop()
 
-    data = {
-        "Guests": guests,
-        "Food_Prepared_kg": prepared,
-        "Food_Consumed_kg": consumed,
-        "Staff": staff
-    }
+model = joblib.load(model_path)
 
-    input_df = pd.DataFrame([data])
+with st.form("prediction_form"):
 
-    input_df["Event_Type_Birthday"] = 1 if event == "Birthday" else 0
-    input_df["Event_Type_Corporate"] = 1 if event == "Corporate" else 0
-    input_df["Event_Type_Wedding"] = 1 if event == "Wedding" else 0
+    restaurant = st.selectbox(
+        "Restaurant",
+        ["Green Leaf", "Spice Hub", "Urban Bites",
+         "Food Plaza", "Tasty Treat"]
+    )
 
-    input_df["Weather_Cloudy"] = 1 if weather == "Cloudy" else 0
-    input_df["Weather_Rainy"] = 1 if weather == "Rainy" else 0
-    input_df["Weather_Sunny"] = 1 if weather == "Sunny" else 0
+    dish = st.selectbox(
+        "Dish",
+        ["Pizza", "Burger"]
+    )
 
-    input_df = input_df.reindex(columns=columns, fill_value=0)
+    cooked = st.number_input(
+        "Quantity of Food Cooked",
+        min_value=0.0,
+        value=50.0
+    )
 
-    prediction = model.predict(input_df)[0]
+    sold = st.number_input(
+        "Quantity of Food Sold",
+        min_value=0.0,
+        value=35.0
+    )
 
-    st.success(f"Predicted Food Waste: {prediction:.2f} kg")
+    weather = st.selectbox(
+        "Weather",
+        ["Sunny", "Rainy", "Cloudy"]
+    )
 
-    if prediction < 5:
-        st.info("✅ Low Food Waste")
-    elif prediction < 15:
-        st.warning("⚠ Moderate Food Waste")
+    submit = st.form_submit_button("Predict Food Leftover")
+
+if submit:
+
+    if sold > cooked:
+        st.error("Quantity sold cannot exceed quantity cooked.")
+
     else:
-        st.error("❌ High Food Waste")
+        data = pd.DataFrame([{
+            "Restaurant": restaurant,
+            "Dish": dish,
+            "Quantity_Cooked": cooked,
+            "Quantity_Sold": sold,
+            "Weather": weather
+        }])
+
+        prediction = model.predict(data)[0]
+        prediction = max(0, prediction)
+
+        st.success(
+            f"Predicted Food Leftover: {prediction:.2f}"
+        )
+
+        st.info(
+            "Use this prediction to plan food preparation "
+            "and help reduce restaurant food waste."
+        )
+
+st.divider()
+st.caption("SmartMeal AI | Machine Learning for Social Good")
